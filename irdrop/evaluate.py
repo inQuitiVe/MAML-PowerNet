@@ -20,8 +20,8 @@ from .model import PowerNet
 
 LABELS = (5, 10, 20, 50, 100, 200)
 QUERY = 2000
-RATES = (0.001, 0.003, 0.01, 0.03, 0.1)
-STEPS = (0, 1, 3, 5, 10, 20, 50, 100)
+RATES = (0.001, 0.003, 0.01, 0.03)
+STEPS = (0, 1, 5, 20, 100, 300)
 KRIGING = tuple(itertools.product((30, 100, 300, 1000, 3000), (0.0001, 0.001, 0.01, 0.1)))
 RIDGE = (0.1, 1, 10, 100)
 
@@ -99,6 +99,7 @@ def methods_without_training():
 
 def methods_of(model):
     return {
+        "not adapted": lambda s: fine_tune(model, [(RATES[0], 0)]),
         "fine-tuned": lambda s: fine_tune(model, s or list(itertools.product(RATES, STEPS))),
         "with kriging": lambda s: with_kriging(network_guess(model), s or KRIGING),
     }

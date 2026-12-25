@@ -39,7 +39,7 @@ def mean_error(model, designs: dict, count=2000, seed=1) -> float:
     return sum(errors) / len(errors)
 
 
-def train(method, designs, validation, steps, seed, device, lr=1e-3, inner_lr=0.03, inner_steps=5, log=print):
+def train(method, designs, validation, steps, seed, device, lr=3e-3, inner_lr=0.003, inner_steps=5, log=print):
     torch.manual_seed(seed)
     generator = torch.Generator().manual_seed(seed)
     model = PowerNet(data.CHANNELS).to(device)
@@ -74,8 +74,8 @@ def main():
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--spacing", type=int, default=5, help="size of one tile of the window in um")
-    parser.add_argument("--lr", type=float, default=1e-3)
-    parser.add_argument("--inner-lr", type=float, default=0.03, help="only for MAML")
+    parser.add_argument("--lr", type=float, default=3e-3)
+    parser.add_argument("--inner-lr", type=float, default=0.003, help="only for MAML")
     parser.add_argument("--device", default="mps" if torch.backends.mps.is_available() else
                         "cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--out", default="models")
