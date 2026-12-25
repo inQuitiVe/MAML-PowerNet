@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.egg-info/
+*.npy
+.pytest_cache/
+.DS_Store
+models/
