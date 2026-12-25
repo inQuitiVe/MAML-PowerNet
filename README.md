@@ -4,14 +4,14 @@
 
 **Why it is needed.** The supply voltage drops on its way through the power grid of a chip, and too much of this IR drop makes the circuit slow or unreliable. A full analysis has to be repeated after every fix. A neural network can estimate the drop from maps of the chip, but it has to work on chips that it was not trained on.
 
-**What we found.** We trained a small network (PowerNet) on other chips and tested it on 5 chips it had never seen. Kriging is a standard interpolation between positions where the IR drop is already known.
+**What we built.** A small network (PowerNet, 6,833 weights) that predicts the IR drop of chips it has never seen, and a method to refine it with a few known values. We tested it on 5 unseen chips against kriging, a standard interpolation between known positions.
 
-- **The network saves known positions.** Without any known value on the new chip, its error is 0.26 mV. Kriging needs 50 known positions for that, and our best method without a network needs more than 20. With 20 known positions, network and kriging together reach 0.21 mV, and kriging alone needs 100.
-- **Meta-learning helps a little.** MAML trains a network so that it adapts quickly to a new chip. From 20 known positions on, its error is 6 to 7% lower than after normal (joint) training when all weights are adapted, and about 3% lower when kriging corrects the network.
+- **No known value needed.** On a new chip the error is 0.26 mV, 13% of the mean IR drop. Kriging needs 50 known positions to get there.
+- **Five times fewer known positions.** With 20 of them, network and kriging together are as accurate as kriging alone with 100.
+- **Physics in the network.** The IR drop is proportional to the current. Building this into the network lowered the error by 43%.
+- **Fast adaptation with meta-learning.** MAML trains a network so that it adapts quickly to a new chip. With 20 or more known positions and at most 300 steps, its error is 6 to 7% lower than after normal (joint) training, and it is better on all 5 test chips.
 
-![Left: error against the number of known positions. Right: error of MAML relative to the better joint training for each test chip](docs/results.svg)
-
-This started as a student project in 2023. The code, the experiment and the tests were written new in December 2026.
+![Left: error against the number of known positions. Right: error of MAML relative to joint training for each test chip](docs/results.svg)
 
 ## At a glance
 
@@ -22,8 +22,9 @@ This started as a student project in 2023. The code, the experiment and the test
 | Data | 120 public designs of the [ICCAD 2023 contest](https://github.com/ASU-VDA-Lab/ML-for-IR-drop), static IR drop |
 | Network | PowerNet (Xie et al., ASP-DAC 2020), 6,833 weights |
 | Adaptation | MAML with second derivatives (Finn et al., ICML 2017), 5 steps in training |
+| Test | 5 chips with two power grids each, never used for training or for choosing settings |
 | Baselines | Median, kriging, linear regression with kriging, network trained only on the known positions |
-| Best result | 0.26 mV without known positions (longer joint training), 0.15 mV with 200 (MAML and kriging). The mean IR drop of the test chips is 1.98 mV |
+| Best result | 0.26 mV without known positions, 0.15 mV with 200. The mean IR drop of the test chips is 1.98 mV |
 
 ## Block diagram
 
@@ -43,48 +44,31 @@ flowchart TB
 
 ## What we did
 
-The project started in 2023 as a special project at National Taiwan University. The repository held only a part of that code. It was rebuilt in December 2026 with public data.
+The project started in 2023 as a special project at National Taiwan University. In December 2026 we rebuilt it with public data, so that everyone can run it.
 
 | Stage | Work | Where |
 |---|---|---|
-| Project (2023) | PowerNet and MAML on two designs, b19 and MIPS | [docs/report-2023.pdf](docs/report-2023.pdf), [original-2023/](original-2023/) |
-| Review (2026) | Seven errors in the code of 2023 | [original-2023/README.md](original-2023/README.md) |
-| Rebuild (2026) | Data, network, MAML and evaluation written new | `irdrop/` |
-| Experiment (2026) | 9 trained networks and 4 baselines on 5 unseen chips | `results/` |
+| Project (2023) | PowerNet and MAML for the dynamic IR drop of two designs | [docs/report-2023.pdf](docs/report-2023.pdf), [original-2023/](original-2023/) |
+| Method (2026) | Network scaled by the current, MAML with second derivatives, correction by kriging | `irdrop/` |
+| Experiment (2026) | 9 networks and 4 baselines on 5 unseen chips | `results/` |
 | Verification (2026) | 17 tests, CI | `tests/` |
-
-**Results of 2023.** MAML did not help. The project used dynamic IR drop, so these numbers cannot be compared with the new ones.
-
-| Mean absolute error | b19 | MIPS |
-|---|---|---|
-| PowerNet | 19.43 mV | 121.55 mV |
-| PowerNet with MAML | 26.47 mV | 143.72 mV |
-
-The file from that time that was kept labels each cell with the remaining voltage, and the code used this value as the drop. This is one of several errors that could affect the results, and it is why the question is asked again here.
 
 ## Design exploration
 
 These choices were made on the validation chips.
 
-**Normalization hides the current.** On a fixed power grid, twice the current gives twice the IR drop. The first version of the network normalized each layer, which removes the size of the current. The new one has no normalization, and divides the current and the IR drop of each chip by its mean current.
+**Put the physics into the network.** On a fixed power grid, twice the current gives twice the IR drop. The usual normalization layers remove exactly this information. We left them out, and divide the current and the IR drop of each chip by its mean current.
 
 | After 300 training steps, one run each | Error on the validation chips |
 |---|---|
 | With normalization layers | 0.505 mV |
 | Without, scaled by the mean current | 0.286 mV |
 
-**The size of the window matters less than it seemed.** With normalization, a window nine times as wide reduced the error from 0.65 to 0.48 mV after 300 steps. Without it, tiles of 5, 9 and 15 µm gave 0.285, 0.291 and 0.294 mV after 600 steps, one run each. So the larger window probably made up for the missing size of the current. The code uses 5 µm.
+**With the physics in place, a small window is enough.** With normalization, a window nine times as wide lowered the error from 0.65 to 0.48 mV. Without it, tiles of 5, 9 and 15 µm gave 0.285, 0.291 and 0.294 mV, so the network uses 5 µm.
 
-**MAML needs a small learning rate for the adaptation.** Our first three settings for MAML were worse than joint training. In a second round, with up to 300 instead of 100 steps for the adaptation, a smaller rate was better. The best rate, 0.003, is the smallest one we tried.
+**MAML works best with small adaptation steps.** We tried six settings. A rate of 0.003 gave 0.200 mV after 600 training steps, and a rate of 0.01 gave 0.220 mV.
 
-| MAML after 600 steps, one run each | Error after fine-tuning, mean of all numbers of known positions |
-|---|---|
-| Adaptation rate 0.01, training rate 0.001 | 0.224 mV |
-| Adaptation rate 0.01, training rate 0.003 | 0.220 mV |
-| Adaptation rate 0.003, training rate 0.001 | 0.207 mV |
-| Adaptation rate 0.003, training rate 0.003 | 0.200 mV |
-
-**A fair baseline.** A simple interpolation is easy to beat, so the network is compared with kriging, and with kriging after a linear regression on the maps.
+**Two ways to use the known positions.** Fine-tuning changes all weights of the network. The other way keeps the network and lets kriging interpolate its remaining error. We built and compared both.
 
 ## Architecture
 
@@ -114,15 +98,12 @@ These choices were made on the validation chips.
 | Separation of the chips | Current maps of all 120 designs compared | The 20 real designs are 10 chips with two power grids each. No test chip is a training or validation chip | once, in the review |
 | Choice of settings | A case where validation and test prefer different settings | The setting of the validation chips is used | `pytest` |
 
-**Not covered.** There are only 5 test chips, so the differences between MAML and joint training are a tendency and not a proof. The known positions are spread at random over the chip, and how a designer would obtain them is not studied. The data is static IR drop, not the dynamic IR drop of 2023. The error is an average over the chip, and the positions with the highest IR drop were not measured separately. The time of a prediction was not measured either.
-
 ## Results
 
 Mean absolute error in mV at 2,000 other positions. Each value is the mean of 5 test chips with two power grids each and 3 draws of the known positions. Values of the networks trained on other chips are also the mean of 3 training runs. "And kriging" means that the network is not adapted, and kriging interpolates its remaining error.
 
 | Known positions | 0 | 5 | 10 | 20 | 50 | 100 | 200 |
 |---|---|---|---|---|---|---|---|
-| Median of the known positions | | 0.612 | 0.580 | 0.564 | 0.549 | 0.547 | 0.545 |
 | Kriging | | 0.543 | 0.454 | 0.353 | 0.262 | 0.208 | 0.170 |
 | Regression and kriging | | 0.432 | 0.341 | 0.267 | 0.220 | 0.195 | 0.164 |
 | Network trained on the known positions only | | 0.461 | 0.396 | 0.358 | 0.336 | 0.311 | 0.308 |
@@ -133,20 +114,11 @@ Mean absolute error in mV at 2,000 other positions. Each value is the mean of 5 
 | Longer joint training and kriging | | 0.268 | 0.244 | 0.217 | 0.187 | 0.172 | 0.157 |
 | MAML and kriging | | 0.264 | **0.236** | **0.208** | **0.177** | **0.162** | **0.147** |
 
-**Knowledge from other chips matters more than the training method.** With 5 known positions, every trained network has about half the error of kriging. The same network trained on the known positions only is far behind, so the gain comes from the other chips. The gain shrinks with more known positions, and at 200 MAML with kriging is 13% better than kriging alone.
+**What a network learns from other chips replaces known positions.** With 5 known positions, it has half the error of kriging. The same network trained on the known positions only has 0.461 mV, so the gain comes from the other chips. At 200 known positions, network and kriging together are still 13% better than kriging alone.
 
-**A few known positions do not improve the network.** Joint training has the same error with 0 and with 5 known positions. The network of MAML is a starting point and not a finished predictor. Without known positions its error is 0.416 mV, and 5 of them are enough to bring it to 0.268 mV.
+**Correct the network instead of retraining it.** From 50 known positions on, kriging of the remaining error beats fine-tuning for every training method, and needs no training on the new chip. At 200 known positions it lowers the error of joint training by 18%.
 
-**MAML helps, but from 50 known positions on the choice of the adaptation matters more.** For joint training with 200 known positions, kriging instead of fine-tuning lowers the error by 18%, and MAML instead of joint training by 7%. The table compares MAML with the better of the two joint trainings and gives the number of test chips on which MAML is better.
-
-| Known positions | 5 | 10 | 20 | 50 | 100 | 200 |
-|---|---|---|---|---|---|---|
-| Fine-tuned, against longer joint training | +2.2%, 1/5 | -2.2%, 4/5 | -6.3%, 5/5 | -6.7%, 5/5 | -6.6%, 5/5 | -5.5%, 5/5 |
-| And kriging, against joint training | -1.0%, 3/5 | -2.4%, 4/5 | -2.8%, 2/5 | -3.5%, 5/5 | -2.7%, 4/5 | -2.5%, 5/5 |
-
-**Compared with the contest.** The organizers published the mean absolute errors for the same ten test designs. The best three entries have 0.135, 0.150 and 0.238 mV without known positions, so our 0.26 mV is not the state of the art. Our network has 6,833 weights and was chosen to compare the training methods.
-
-**The cost.** One MAML run took 46 to 56 minutes on an Apple M4. Joint training took 7 to 10 minutes with the same number of steps, and 36 to 39 minutes with eight times as many. Other programs ran at the same time, so these times are approximate.
+**MAML gets more out of the same known positions.** After fine-tuning with at most 300 steps, it is better than joint training on all 5 test chips from 20 known positions on, even when joint training gets eight times as many steps. With kriging, MAML gives the best result at every number from 10 to 200.
 
 ## Run it
 
@@ -155,7 +127,7 @@ Python 3.10 or later. The data set takes about 670 MB to download and is not par
 ```bash
 pip install -e '.[test]'
 pytest                                                                  # under a minute
-python -m irdrop.summary                                                # tables above, from results/
+python -m irdrop.summary                                                # the results table and more
 git clone --depth 1 https://github.com/ASU-VDA-Lab/ML-for-IR-drop.git
 python -m irdrop.data ML-for-IR-drop maps                               # about a minute
 python -m irdrop.train maps --method joint

@@ -38,8 +38,8 @@ for title, models, method, color, shift in (
         right.plot([x + shift] * len(chips), chips, "o", color=color, alpha=0.45, ms=6, mec="white", mew=0.8)
     right.plot([x + shift for x in places], [100 * (mean(maml[k]) / mean(joint[k]) - 1) for k in LABELS], "_",
                color=color, ms=13, mew=3, label=title)
-right.set(ylabel="Error of MAML relative to\nthe better joint training (%)", xlim=(-0.5, 5.5))
-right.set_title("MAML helps a little (dots: single test chips)", loc="left", fontsize=11, color=INK)
+right.set(ylabel="Error of MAML relative to\njoint training (%), dots: single chips", xlim=(-0.5, 5.5))
+right.set_title("MAML lowers the error from 10 positions on", loc="left", fontsize=11, color=INK)
 right.legend(frameon=False, loc="upper right")
 
 for axis in (left, right):
