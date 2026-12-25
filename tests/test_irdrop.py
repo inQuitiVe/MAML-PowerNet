@@ -169,6 +169,8 @@ def test_kriging_returns_the_known_values():
     assert torch.allclose(kriging(at, at, y, 20, 0.0).float(), y, atol=1e-5)
     far = torch.tensor([[100000, 100000]])
     assert y.min() < kriging(at, far, y, 20, 0.0) < y.max()
+    near = torch.tensor([[5, 5]])      # the mean is unknown, so an offset changes nothing else
+    assert torch.allclose(kriging(at, near, y + 7, 20, 0.1), kriging(at, near, y, 20, 0.1) + 7, atol=1e-6)
 
 
 def test_more_labels_include_the_fewer_ones():
