@@ -2,9 +2,13 @@
 
 [![CI](https://github.com/inQuitiVe/MAML-PowerNet/actions/workflows/ci.yml/badge.svg)](https://github.com/inQuitiVe/MAML-PowerNet/actions/workflows/ci.yml)
 
+![The power grid of a chip, layer by layer, and the voltage lost on it: full analysis and prediction](docs/irdrop-chip.webp)
+
+*One of the 5 unseen test chips. Power enters at the supply pads (yellow) and passes through the metal grid to the cells, and part of the voltage is lost on the way. The network predicts this loss from maps of the chip.*
+
 **Why it is needed.** The supply voltage drops on its way through the power grid of a chip, and too much of this IR drop makes the circuit slow or unreliable. A full analysis has to be repeated after every fix. A neural network can estimate the drop from maps of the chip, but it has to work on chips that it was not trained on.
 
-**What we built.** A small network (PowerNet, 6,833 weights) that predicts the IR drop of chips it has never seen, and a method to refine it with a few known values. We tested it on 5 unseen chips against kriging, a standard interpolation between known positions.
+**What it does.** A small network (PowerNet, 6,833 weights) predicts the IR drop of chips it has never seen, and a few known values refine the result. It is tested on 5 unseen chips against kriging, a standard interpolation between known positions.
 
 - **No known value needed.** On a new chip the error is 0.26 mV, 13% of the mean IR drop. Kriging needs 50 known positions to get there.
 - **Five times fewer known positions.** With 20 of them, network and kriging together are as accurate as kriging alone with 100.
@@ -42,9 +46,9 @@ flowchart TB
     TEST --> ERR
 ```
 
-## What we did
+## How it was built
 
-The project started in 2023 as a special project at National Taiwan University. In December 2026 we rebuilt it with public data, so that everyone can run it.
+The project started in 2023 as a special project at National Taiwan University. It was rebuilt with public data in December 2026, so that everyone can run it.
 
 | Stage | Work | Where |
 |---|---|---|
