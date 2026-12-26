@@ -48,14 +48,14 @@ flowchart TB
 
 ## How it was built
 
-The project started in 2023 as a special project at National Taiwan University. It was rebuilt with public data in December 2026, so that everyone can run it.
+The project started as a special project at National Taiwan University. It uses public data, so that everyone can run it.
 
 | Stage | Work | Where |
 |---|---|---|
-| Project (2023) | PowerNet and MAML for the dynamic IR drop of two designs | [docs/report-2023.pdf](docs/report-2023.pdf), [original-2023/](original-2023/) |
-| Method (2026) | Network scaled by the current, MAML with second derivatives, correction by kriging | `irdrop/` |
-| Experiment (2026) | 9 networks and 4 baselines on 5 unseen chips | `results/` |
-| Verification (2026) | 17 tests, CI | `tests/` |
+| Dynamic IR drop | PowerNet and MAML for the dynamic IR drop of two designs | [docs/report-2023.pdf](docs/report-2023.pdf), [original-2023/](original-2023/) |
+| Method | Network scaled by the current, MAML with second derivatives, correction by kriging | `irdrop/` |
+| Experiment | 9 networks and 4 baselines on 5 unseen chips | `results/` |
+| Verification | 17 tests, CI | `tests/` |
 
 ## Design exploration
 
